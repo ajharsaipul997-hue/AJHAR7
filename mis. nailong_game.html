@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Nailong — Virtual Pet</title>
+<style>
+  :root{
+    --bg:#f6f9fb;
+    --card:#ffffff;
+    --accent:#4aa96c;
+    --muted:#6b7280;
+    --danger:#ef4444;
+    --glass: rgba(255,255,255,0.7);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Arial; background:linear-gradient(180deg,#e6f7f1,#f6fbff);color:#0b1220}
+  .wrap{max-width:980px;margin:18px auto;padding:16px;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 8px 30px rgba(10,20,30,0.08);padding:12px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+  h1{font-size:20px;margin:0}
+  .subtitle{font-size:12px;color:var(--muted)}
+  /* Left: Pet area */
+  .petArea{flex:1;min-width:300px;display:flex;flex-direction:column;gap:12px}
+  #stage{height:420px;border-radius:12px;background:linear-gradient(180deg,#bfeadf,#86d6c9);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  /* simple grass and sun */
+  .sun{position:absolute;right:18px;top:18px;width:68px;height:68px;border-radius:50%;background:linear-gradient(180deg,#ffd86b,#ffb347);box-shadow:0 8px 20px rgba(255,180,60,0.25)}
+  .grass{position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(180deg,#3cb371,#2e8b57);opacity:0.95}
+  /* Nailong character (CSS drawing) */
+  .nailong{
+    width:220px;height:260px;border-radius:120px;position:relative;display:flex;align-items:center;justify-content:center;
+    transform-origin:center bottom;
+    transition:transform 220ms ease;
+    box-shadow: inset -10px 8px 30px rgba(255,255,255,0.08), 0 10px 30px rgba(10,20,30,0.08);
+  }
+  .nailong-body{width:92%;height:88%;border-radius:120px;background:linear-gradient(180deg,#ffd1e6,#ff9fc3);display:flex;align-items:center;justify-content:center;position:relative;overflow:visible}
+  .eye{width:28px;height:28px;border-radius:50%;background:#111;position:absolute;top:36%;box-shadow:0 2px 0 rgba(0,0,0,0.25)}
+  .eye.left{left:34%}
+  .eye.right{right:34%}
+  .cheek{width:34px;height:18px;border-radius:12px;background:rgba(255,255,255,0.14);position:absolute;top:56%}
+  .cheek.left{left:22%}
+  .cheek.right{right:22%}
+  .mouth{position:absolute;bottom:24%;width:70px;height:40px;border-radius:40px/30px;background:linear-gradient(180deg,#8f2d5f,#5b1033);clip-path:ellipse(60% 50% at 50% 55%);opacity:0.95}
+  .mouth.smile{height:30px;transform:translateY(6px) scaleY(0.7);background:linear-gradient(180deg,#b84a7a,#8f2d5f)}
+  /* accessory slot */
+  .hat{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:32px}
+  /* small bob (breathing) */
+  @keyframes breathe { 0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)} }
+  .nailong{animation:breathe 2400ms ease-in-out infinite}
+  /* HUD & stats */
+  .status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .stat{flex:1;min-width:120px;background:var(--glass);padding:8px;border-radius:10px;font-size:13px}
+  .bar{height:10px;background:#e6eef0;border-radius:8px;overflow:hidden;margin-top:6px}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#4aa96c);width:40%}
+  .controls{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{background:linear-gradient(180deg,#4aa96c,#2f8a5a);color:white;border:0;padding:10px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+  .btn.secondary{background:linear-gradient(180deg,#5b7ab8,#3f5f9a)}
+  .btn.warn{background:linear-gradient(180deg,#ff9a9a,#ff6b6b)}
+  .log{height:72px;overflow:auto;padding:8px;background:#fbfbfb;border-radius:8px;border:1px solid #eee;font-size:13px}
+  /* right panel */
+  .panel{width:300px;min-width:260px;display:flex;flex-direction:column;gap:12px}
+  .shopItem{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .small{font-size:12px;color:var(--muted)}
+  footer{margin-top:8px;text-align:center;font-size:12px;color:var(--muted)}
+  /* responsive */
+  @media (max-width:880px){
+    .wrap{padding:10px}
+    .panel{width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="petArea card">
+    <header>
+      <div>
+        <h1>Nailong</h1>
+        <div class="subtitle">Virtual Pet — jaga Nailong agar bahagia!</div>
+      </div>
+      <div class="small">Saved: <span id="lastSaved">—</span></div>
+    </header>
+
+    <div id="stage" aria-label="Stage">
+      <div class="sun" id="sun"></div>
+      <div id="nailongRoot" class="nailong">
+        <div class="nailong-body" id="nailongBody">
+          <div class="eye left" id="eyeL"></div>
+          <div class="eye right" id="eyeR"></div>
+          <div class="cheek left"></div>
+          <div class="cheek right"></div>
+          <div class="mouth" id="mouth"></div>
+          <div class="hat" id="hat" style="display:none">🎩</div>
+        </div>
+      </div>
+      <div class="grass"></div>
+    </div>
+
+    <div class="status">
+      <div class="stat">
+        Hunger <div id="hungerVal" style="font-weight:700">—</div>
+        <div class="bar"><i id="hungerBar" style="width:50%"></i></div>
+      </div>
+      <div class="stat">
+        Happiness <div id="happyVal" style="font-weight:700">—</div>
+        <div class="bar"><i id="happyBar" style="width:50%"></i></div>
+      </div>
+      <div class="stat">
+        Energy <div id="energyVal" style="font-weight:700">—</div>
+        <div class="bar"><i id="energyBar" style="width:50%"></i></div>
+      </div>
+      <div class="stat">
+        Hygiene <div id="hygVal" style="font-weight:700">—</div>
+        <div class="bar"><i id="hygBar" style="width:50%"></i></div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:6px">
+      <button class="btn" id="feedBtn">Feed 🍎</button>
+      <button class="btn secondary" id="playBtn">Play 🎾</button>
+      <button class="btn warn" id="sleepBtn">Sleep 💤</button>
+      <button class="btn" id="cleanBtn">Clean 🚿</button>
+      <button class="btn secondary" id="dressBtn">Dress 👒</button>
+      <button class="btn" id="resetBtn" style="background:#aaa">Reset</button>
+    </div>
+
+    <div style="margin-top:8px" class="log" id="log"></div>
+    <footer>Tip: akses dari HP & desktop. Perubahan disimpan otomatis.</footer>
+  </div>
+
+  <aside class="panel card">
+    <div>
+      <strong>Shop</strong>
+      <div class="small">Gunakan koin (auto tambahkan setiap beberapa menit) untuk beli topi.</div>
+    </div>
+
+    <div class="shopItem">
+      <div>
+        <div style="font-weight:700">Topi Klasik</div>
+        <div class="small">Harga: <strong id="hatPrice">20</strong> coins</div>
+      </div>
+      <div>
+        <button class="btn secondary" id="buyHatBtn">Buy</button>
+      </div>
+    </div>
+
+    <div style="margin-top:6px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><strong>Coins</strong></div>
+        <div style="font-weight:700" id="coins">0</div>
+      </div>
+      <div class="small">Coins bertambah otomatis tiap 30 detik.</div>
+    </div>
+
+    <div style="margin-top:10px">
+      <strong>Info Nailong</strong>
+      <div class="small" id="moodTxt">—</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* Nailong Virtual Pet
+   - Stats: hunger (0-100), happiness, energy, hygiene
+   - Actions adjust stats
+   - Simple animations (bounce, eyes blink)
+   - Save/load with localStorage
+*/
+const STATE_KEY = 'nailong_state_v1';
+const SaveEl = document.getElementById('lastSaved');
+const logEl = document.getElementById('log');
+
+let state = {
+  hunger: 60,    // 0 = starving, 100 = full
+  happy: 70,
+  energy: 80,
+  hygiene: 75,
+  coins: 10,
+  hatOwned: false,
+  hatOn: false,
+  lastSaved: Date.now()
+};
+
+// DOM refs
+const hungerBar = document.getElementById('hungerBar');
+const happyBar = document.getElementById('happyBar');
+const energyBar = document.getElementById('energyBar');
+const hygBar = document.getElementById('hygBar');
+const hungerVal = document.getElementById('hungerVal');
+const happyVal = document.getElementById('happyVal');
+const energyVal = document.getElementById('energyVal');
+const hygVal = document.getElementById('hygVal');
+const coinsEl = document.getElementById('coins');
+const hatEl = document.getElementById('hat');
+const moodTxt = document.getElementById('moodTxt');
+const hatPriceEl = document.getElementById('hatPrice');
+
+const nailongRoot = document.getElementById('nailongRoot');
+const mouth = document.getElementById('mouth');
+const eyeL = document.getElementById('eyeL');
+const eyeR = document.getElementById('eyeR');
+
+// utilities
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function nowTxt(){ return new Date().toLocaleString(); }
+function log(msg){ let p = document.createElement('div'); p.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`; logEl.prepend(p); }
+
+// load / save
+function saveState(){
+  state.lastSaved = Date.now();
+  try {
+    localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    SaveEl.textContent = (new Date(state.lastSaved)).toLocaleString();
+  } catch(e){
+    console.warn('save failed', e);
+  }
+}
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if(raw){
+      const s = JSON.parse(raw);
+      state = Object.assign(state, s);
+    }
+  } catch(e){
+    console.warn('load failed', e);
+  }
+  SaveEl.textContent = state.lastSaved ? (new Date(state.lastSaved)).toLocaleString() : '—';
+}
+
+// UI update
+function updateUI(){
+  hungerBar.style.width = state.hunger + '%';
+  happyBar.style.width = state.happy + '%';
+  energyBar.style.width = state.energy + '%';
+  hygBar.style.width = state.hygiene + '%';
+  hungerVal.textContent = Math.round(state.hunger);
+  happyVal.textContent = Math.round(state.happy);
+  energyVal.textContent = Math.round(state.energy);
+  hygVal.textContent = Math.round(state.hygiene);
+  coinsEl.textContent = Math.max(0, Math.round(state.coins));
+  hatPriceEl.textContent = 20;
+
+  // mood
+  if(state.happy > 75 && state.hunger > 50 && state.hygiene > 60){
+    moodTxt.textContent = 'Nailong sedang sangat bahagia! 😄';
+    mouth.classList.add('smile');
+  } else if(state.happy < 40 || state.hunger < 30){
+    moodTxt.textContent = 'Nailong sedih / lapar 😢';
+    mouth.classList.remove('smile');
+  } else {
+    moodTxt.textContent = 'Nailong baik-baik saja 🙂';
+    mouth.classList.toggle('smile', state.happy > 55);
+  }
+
+  // hat display
+  if(state.hatOwned && state.hatOn){
+    hatEl.style.display = 'block';
+  } else {
+    hatEl.style.display = 'none';
+  }
+}
+
+// small blink animation
+function blink(){
+  eyeL.style.transform = 'scaleY(0.15)';
+  eyeR.style.transform = 'scaleY(0.15)';
+  setTimeout(()=>{ eyeL.style.transform='scaleY(1)'; eyeR.style.transform='scaleY(1)'; }, 160);
+}
+setInterval(blink, 3500 + Math.random()*2000);
+
+// idle small movement when happy
+function doIdleAnim(){
+  if(state.happy > 50){
+    nailongRoot.style.transform = 'translateY(-6px) scale(1.01)';
+    setTimeout(()=> nailongRoot.style.transform='translateY(0) scale(1)', 400);
+  } else {
+    // small droop
+    nailongRoot.style.transform = 'translateY(0) scale(0.995)';
+  }
+}
+setInterval(doIdleAnim, 1200);
+
+// game mechanics: passive decay and coin gain
+const TICK_MS = 5000; // every 5s a tick
+function tick(){
+  // Stats decay slowly
+  state.hunger = clamp(state.hunger - 3, 0, 100);
+  state.happy = clamp(state.happy - 2, 0, 100);
+  state.energy = clamp(state.energy - 2, 0, 100);
+  state.hygiene = clamp(state.hygiene - 1, 0, 100);
+
+  // coins accumulate slowly
+  state.coins = Math.round(state.coins + 1);
+
+  // auto small regen if sleeping
+  updateUI();
+  saveState();
+}
+let tickInterval = null;
+
+// actions
+function feed(){
+  state.hunger = clamp(state.hunger + 22, 0, 100);
+  state.happy = clamp(state.happy + 6, 0, 100);
+  state.hygiene = clamp(state.hygiene - 4, 0, 100);
+  log('Memberi makan Nailong 🍎');
+  // yummy animation: mouth open then smile
+  mouth.classList.remove('smile');
+  nailongRoot.style.transform = 'scale(1.06) translateY(-6px)';
+  setTimeout(()=>{ nailongRoot.style.transform=''; mouth.classList.add('smile'); }, 650);
+  saveState();
+  updateUI();
+}
+
+function playWith(){
+  if(state.energy < 10){
+    log('Nailong terlalu lelah untuk bermain 😴');
+    return;
+  }
+  state.happy = clamp(state.happy + 18, 0, 100);
+  state.energy = clamp(state.energy - 16, 0, 100);
+  state.hunger = clamp(state.hunger - 6, 0, 100);
+  log('Bermain dengan Nailong 🎾');
+  // bounce animation
+  nailongRoot.style.transition = 'transform 160ms ease';
+  nailongRoot.style.transform = 'translateY(-20px) scale(1.02)';
+  setTimeout(()=>{ nailongRoot.style.transform='translateY(0) scale(1)'; }, 380);
+  setTimeout(()=> nailongRoot.style.transition = '', 600);
+  saveState();
+  updateUI();
+}
+
+let sleeping = false;
+function sleep(){
+  if(sleeping){
+    // wake up
+    sleeping = false;
+    nailongRoot.style.filter = '';
+    log('Nailong bangun 😃');
+  } else {
+    sleeping = true;
+    log('Nailong tidur... zzz 💤');
+    // regen energy over time quickly for next few ticks
+    let nap = setInterval(()=>{
+      state.energy = clamp(state.energy + 8, 0, 100);
+      state.hunger = clamp(state.hunger - 4, 0, 100);
+      updateUI(); saveState();
+    }, 1500);
+    // sleep 10 seconds as demo
+    setTimeout(()=>{ clearInterval(nap); sleeping = false; log('Nailong bangun dari tidur'); updateUI(); saveState(); }, 10000);
+    nailongRoot.style.filter = 'brightness(0.86) saturate(0.9)';
+  }
+  updateUI();
+  saveState();
+}
+
+function clean(){
+  state.hygiene = clamp(state.hygiene + 28, 0, 100);
+  state.happy = clamp(state.happy + 6, 0, 100);
+  log('Membersihkan Nailong 🚿');
+  // little sparkle animation: sun blink
+  const sun = document.getElementById('sun');
+  sun.style.boxShadow = '0 12px 30px rgba(255,220,80,0.4)';
+  setTimeout(()=> sun.style.boxShadow = '0 8px 20px rgba(255,180,60,0.25)', 700);
+  saveState(); updateUI();
+}
+
+function toggleDress(){
+  if(!state.hatOwned){
+    log('Kamu belum memiliki topi. Beli di shop.');
+    return;
+  }
+  state.hatOn = !state.hatOn;
+  log(state.hatOn ? 'Nailong memakai topi 👒' : 'Topi dilepas 🎩');
+  saveState(); updateUI();
+}
+
+// shop
+function buyHat(){
+  const price = 20;
+  if(state.coins >= price){
+    state.coins -= price;
+    state.hatOwned = true;
+    state.hatOn = true;
+    log('Membeli Topi Klasik 👒');
+    saveState(); updateUI();
+  } else {
+    log('Koin tidak cukup untuk membeli topi.');
+  }
+}
+
+// reset
+function resetGame(){
+  if(confirm('Reset progress Nailong?')) {
+    localStorage.removeItem(STATE_KEY);
+    state = {hunger:60, happy:70, energy:80, hygiene:75, coins:10, hatOwned:false, hatOn:false, lastSaved:Date.now()};
+    saveState(); updateUI(); log('Progress di-reset.');
+  }
+}
+
+// wire buttons
+document.getElementById('feedBtn').addEventListener('click', feed);
+document.getElementById('playBtn').addEventListener('click', playWith);
+document.getElementById('sleepBtn').addEventListener('click', sleep);
+document.getElementById('cleanBtn').addEventListener('click', clean);
+document.getElementById('dressBtn').addEventListener('click', toggleDress);
+document.getElementById('buyHatBtn').addEventListener('click', buyHat);
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+// initialize
+loadState();
+updateUI();
+saveState();
+
+// start ticks
+if(tickInterval) clearInterval(tickInterval);
+tickInterval = setInterval(tick, TICK_MS);
+
+// autosave every 7s
+setInterval(saveState, 7000);
+
+// little accessibility: keyboard shortcuts
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'f') feed();
+  if(e.key === 'p') playWith();
+  if(e.key === 's') sleep();
+  if(e.key === 'c') clean();
+  if(e.key === 'd') toggleDress();
+});
+
+// friendly welcome log
+log('Selamat datang! Ini Nailong — rawat dia agar tetap sehat dan bahagia.');
+updateUI();
+</script>
+</body>
+</html><!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+
+<body>
+  
+</body>
+
+</html>
